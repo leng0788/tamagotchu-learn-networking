@@ -70,9 +70,9 @@
 
   const ENVIRONMENTS = [
     { id: 'bedroom', name: 'Pet Bedroom', short: 'Bedroom', props: [
-      { id: 'lamp', label: 'Toggle Lamp', x: 14, y: 54 },
-      { id: 'bed', label: 'Fluff Pillow', x: 75, y: 66 },
-      { id: 'poster', label: 'OSI Poster', x: 46, y: 24 }
+      { id: 'lamp', label: 'Toggle Lamp', x: 17, y: 46 },
+      { id: 'bed', label: 'Fluff Pillow', x: 82, y: 66 },
+      { id: 'poster', label: 'OSI Poster', x: 80, y: 34 }
     ]},
     { id: 'kitchen', name: 'Kitchen & Dining', short: 'Kitchen', props: [
       { id: 'bowl', label: 'Check Bowl', x: 20, y: 74 },
@@ -1558,9 +1558,9 @@
         const wall = isNight ? '#312E81' : '#FEF3C7';
         const floor = isNight ? '#4C1D95' : '#FDE68A';
         scene = `
-          <rect width="680" height="440" fill="${wall}"/>
-          <rect y="295" width="680" height="145" fill="${floor}"/>
-          <line x1="0" y1="295" x2="680" y2="295" stroke="#B45309" stroke-width="4" opacity="0.35"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="${wall}"/>
+          <rect x="-260" y="295" width="1200" height="480" fill="${floor}"/>
+          <line x1="-260" y1="295" x2="940" y2="295" stroke="#B45309" stroke-width="4" opacity="0.35"/>
           <!-- Window showing live day/night sky -->
           <rect x="240" y="34" width="200" height="140" rx="14" fill="url(#skyG)" stroke="#92400E" stroke-width="8"/>
           ${celestial}
@@ -1571,19 +1571,22 @@
           <text x="533" y="88" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="13" fill="#3730A3">OSI 7 LAYERS</text>
           <rect x="494" y="96" width="78" height="10" rx="4" fill="#6366F1"/><rect x="494" y="112" width="78" height="10" rx="4" fill="#38BDF8"/>
           <rect x="494" y="128" width="78" height="10" rx="4" fill="#34D399"/><rect x="494" y="144" width="78" height="10" rx="4" fill="#FBBF24"/>
-          <!-- Cozy Lamp -->
-          <rect x="86" y="218" width="14" height="78" fill="#78350F"/>
-          <polygon points="62,222 124,222 110,174 76,174" fill="${lampOn ? '#FDE047' : '#94A3B8'}" stroke="#78350F" stroke-width="3"/>
-          ${lampOn ? '<circle cx="93" cy="212" r="56" fill="#FDE047" opacity="0.22"/>' : ''}
+          <!-- Cozy Floor Lamp (clearly visible on both desktop & portrait mobile) -->
+          ${lampOn ? '<circle cx="102" cy="196" r="76" fill="#FDE047" opacity="0.28"/>' : ''}
+          <ellipse cx="102" cy="306" rx="28" ry="8" fill="#78350F"/>
+          <rect x="95" y="212" width="14" height="94" rx="4" fill="#92400E"/>
+          <polygon points="64,218 140,218 122,162 82,162" fill="${lampOn ? '#FDE047' : '#94A3B8'}" stroke="#78350F" stroke-width="3.5"/>
+          <line x1="118" y1="218" x2="118" y2="236" stroke="#78350F" stroke-width="2"/>
+          <circle cx="118" cy="238" r="4" fill="${lampOn ? '#F59E0B' : '#64748B'}"/>
           <!-- Cozy Pet Bed -->
           <ellipse cx="536" cy="340" rx="92" ry="34" fill="#EC4899" stroke="#831843" stroke-width="4"/>
           <ellipse cx="536" cy="334" rx="70" ry="22" fill="#FBCFE8"/>`;
       } else if (envId === 'kitchen') {
         scene = `
-          <rect width="680" height="440" fill="${isNight ? '#1E293B' : '#FFF7ED'}"/>
-          <rect y="295" width="680" height="145" fill="#FED7AA"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="${isNight ? '#1E293B' : '#FFF7ED'}"/>
+          <rect x="-260" y="295" width="1200" height="480" fill="#FED7AA"/>
           <!-- Tile backsplash -->
-          <rect y="185" width="680" height="110" fill="#E0F2FE" opacity="0.7"/>
+          <rect x="-260" y="185" width="1200" height="110" fill="#E0F2FE" opacity="0.7"/>
           <rect x="48" y="205" width="380" height="90" rx="8" fill="#FB923C" stroke="#9A3412" stroke-width="4"/>
           <rect x="40" y="196" width="396" height="18" rx="6" fill="#FFFBEB" stroke="#9A3412" stroke-width="3"/>
           <!-- Window -->
@@ -1599,8 +1602,8 @@
           <ellipse cx="160" cy="324" rx="36" ry="9" fill="#FBBF24"/>`;
       } else if (envId === 'bathroom') {
         scene = `
-          <rect width="680" height="440" fill="${isNight ? '#0F172A' : '#E0F2FE'}"/>
-          <rect y="295" width="680" height="145" fill="#7DD3FC"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="${isNight ? '#0F172A' : '#E0F2FE'}"/>
+          <rect x="-260" y="295" width="1200" height="480" fill="#7DD3FC"/>
           <!-- Shower & Tub -->
           <rect x="56" y="218" width="220" height="98" rx="28" fill="#FFFFFF" stroke="#0284C7" stroke-width="5"/>
           <path d="M518 295 V92 Q518 68 548 68 H576" fill="none" stroke="#94A3B8" stroke-width="10" stroke-linecap="round"/>
@@ -1616,11 +1619,11 @@
           <polygon points="162,318 174,322 162,326" fill="#F97316"/>`;
       } else if (envId === 'garden') {
         scene = `
-          <rect width="680" height="440" fill="url(#skyG)"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="url(#skyG)"/>
           ${celestial}
-          <ellipse cx="160" cy="330" rx="260" ry="120" fill="${isNight ? '#065F46' : '#4ADE80'}"/>
-          <ellipse cx="530" cy="340" rx="260" ry="125" fill="${isNight ? '#047857' : '#22C55E'}"/>
-          <rect y="330" width="680" height="110" fill="${isNight ? '#064E3B' : '#16A34A'}"/>
+          <ellipse cx="160" cy="330" rx="340" ry="120" fill="${isNight ? '#065F46' : '#4ADE80'}"/>
+          <ellipse cx="530" cy="340" rx="340" ry="125" fill="${isNight ? '#047857' : '#22C55E'}"/>
+          <rect x="-260" y="330" width="1200" height="450" fill="${isNight ? '#064E3B' : '#16A34A'}"/>
           <!-- Trees & Flowers -->
           <rect x="74" y="190" width="24" height="118" fill="#78350F"/>
           <circle cx="86" cy="168" r="54" fill="#15803D"/><circle cx="62" cy="190" r="34" fill="#22C55E"/><circle cx="114" cy="188" r="36" fill="#4ADE80"/>
@@ -1636,14 +1639,14 @@
           </g>`;
       } else if (envId === 'park') {
         scene = `
-          <rect width="680" height="440" fill="url(#skyG)"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="url(#skyG)"/>
           ${celestial}
           <!-- Distant Mountains -->
-          <polygon points="0,300 160,150 320,300" fill="${isNight ? '#312E81' : '#818CF8'}" opacity="0.6"/>
-          <polygon points="240,300 440,128 660,300" fill="${isNight ? '#4338CA' : '#6366F1'}" opacity="0.5"/>
-          <rect y="290" width="680" height="150" fill="${isNight ? '#065F46' : '#34D399'}"/>
+          <polygon points="-80,300 160,150 320,300" fill="${isNight ? '#312E81' : '#818CF8'}" opacity="0.6"/>
+          <polygon points="240,300 440,128 740,300" fill="${isNight ? '#4338CA' : '#6366F1'}" opacity="0.5"/>
+          <rect x="-260" y="290" width="1200" height="480" fill="${isNight ? '#065F46' : '#34D399'}"/>
           <!-- Winding Adventure Trail -->
-          <path d="M270 440 Q340 350 310 290 L370 290 Q410 355 430 440 Z" fill="#FDE68A"/>
+          <path d="M240 760 Q340 350 310 290 L370 290 Q410 355 460 760 Z" fill="#FDE68A"/>
           <!-- Signpost -->
           <rect x="110" y="218" width="12" height="96" fill="#78350F"/>
           <polygon points="82,226 160,226 172,240 160,254 82,254" fill="#D97706" stroke="#78350F" stroke-width="2.5"/>
@@ -1651,9 +1654,9 @@
           <ellipse cx="545" cy="358" rx="95" ry="34" fill="#38BDF8" stroke="#BAE6FD" stroke-width="4"/>`;
       } else if (envId === 'playground') {
         scene = `
-          <rect width="680" height="440" fill="url(#skyG)"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="url(#skyG)"/>
           ${celestial}
-          <rect y="290" width="680" height="150" fill="${isNight ? '#1E3A8A' : '#86EFAC'}"/>
+          <rect x="-260" y="290" width="1200" height="480" fill="${isNight ? '#1E3A8A' : '#86EFAC'}"/>
           <!-- Rainbow Slide -->
           <path d="M76 296 L76 176 L112 176 L192 296" fill="none" stroke="#F43F5E" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M112 176 L192 296" stroke="#FDE047" stroke-width="6"/>
@@ -1664,7 +1667,7 @@
           <rect x="524" y="254" width="56" height="10" rx="5" fill="#F59E0B"/>`;
       } else if (envId === 'evolution') {
         scene = `
-          <rect width="680" height="440" fill="#0F172A"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="#0F172A"/>
           <circle cx="340" cy="210" r="190" fill="#4C1D95" opacity="0.45"/>
           <circle cx="340" cy="210" r="130" fill="none" stroke="#38BDF8" stroke-width="3" stroke-dasharray="12 10" opacity="0.65"/>
           <circle cx="340" cy="210" r="95" fill="none" stroke="#FDE047" stroke-width="2" stroke-dasharray="6 8" opacity="0.7"/>
@@ -1677,8 +1680,8 @@
       } else {
         // Networking Training Lab
         scene = `
-          <rect width="680" height="440" fill="#0F172A"/>
-          <rect y="300" width="680" height="140" fill="#1E293B"/>
+          <rect x="-260" y="-320" width="1200" height="1080" fill="#0F172A"/>
+          <rect x="-260" y="300" width="1200" height="480" fill="#1E293B"/>
           <!-- Server Rack -->
           <rect x="54" y="106" width="122" height="205" rx="12" fill="#334155" stroke="#64748B" stroke-width="4"/>
           <rect x="68" y="126" width="94" height="24" rx="5" fill="#0F172A"/><circle cx="82" cy="138" r="4" fill="#34D399"/><circle cx="96" cy="138" r="4" fill="#38BDF8"/>
@@ -1710,7 +1713,7 @@
         }
       }
 
-      return `<svg viewBox="0 0 680 440" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      return `<svg viewBox="0 0 680 440" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${s1}"/><stop offset="55%" stop-color="${s2}"/><stop offset="100%" stop-color="${s3}"/>
