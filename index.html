@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>NetPet Adventure — Raise, Learn &amp; Evolve!</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="time-day">
+  <!-- Background floating ambient magic particles -->
+  <div id="ambient-bg" aria-hidden="true"></div>
+
+  <!-- ====================================================================== -->
+  <!-- INTRO & ONBOARDING SCREEN                                              -->
+  <!-- ====================================================================== -->
+  <section id="intro-screen" class="intro-screen" aria-label="Game Introduction">
+    <div class="intro-backdrop">
+      <div class="intro-cloud c1"></div>
+      <div class="intro-cloud c2"></div>
+      <div class="intro-cloud c3"></div>
+      <div class="intro-stars"></div>
+    </div>
+
+    <div class="intro-card">
+      <!-- Step 1: Welcome / Title -->
+      <div id="intro-step-welcome" class="intro-step active">
+        <img src="assets/images/logo.svg" alt="NetPet Adventure" class="intro-logo">
+        <p class="intro-tagline">Raise an elemental digital companion by mastering Computer Networking!</p>
+        <div class="intro-egg-preview-row">
+          <img src="assets/images/egg-voltix.svg" alt="Voltix Egg" class="mini-float-egg e1">
+          <img src="assets/images/egg-aquabub.svg" alt="Aquabub Egg" class="mini-float-egg e2">
+          <img src="assets/images/egg-florabbit.svg" alt="Florabbit Egg" class="mini-float-egg e3">
+        </div>
+        <div class="intro-actions">
+          <button id="btn-continue-game" class="game-btn btn-emerald btn-lg hidden">Continue Adventure</button>
+          <button id="btn-start-new" class="game-btn btn-gold btn-lg">Start New Adventure</button>
+          <label class="game-btn btn-sky btn-sm file-btn">
+            Import Save File
+            <input type="file" id="intro-import-save" accept=".json" hidden>
+          </label>
+        </div>
+        <p id="intro-save-preview" class="save-preview-note hidden"></p>
+      </div>
+
+      <!-- Step 2: Player Name -->
+      <div id="intro-step-name" class="intro-step">
+        <span class="step-pill">Step 1 of 3</span>
+        <h2>Welcome, Network Trainer!</h2>
+        <p>Before you enter the NetRealm Academy, tell us your name so your NetPet knows who to bond with.</p>
+        <div class="input-group-fancy">
+          <label for="input-player-name">Your Trainer Name</label>
+          <input type="text" id="input-player-name" maxlength="24" placeholder="e.g. Alex" autocomplete="off">
+        </div>
+        <div class="intro-actions">
+          <button id="btn-name-back" class="game-btn btn-ghost">Back</button>
+          <button id="btn-name-next" class="game-btn btn-gold btn-lg">Choose Your Egg</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Egg Selection -->
+      <div id="intro-step-egg" class="intro-step">
+        <span class="step-pill">Step 2 of 3</span>
+        <h2>Choose a Mysterious Elemental Egg</h2>
+        <p>Three legendary NetPet eggs shimmer on the Academy pedestal. Pick the companion that sparks your curiosity!</p>
+        <div class="egg-choices-grid">
+          <button type="button" class="egg-choice-card egg-voltix" data-species="voltix">
+            <span class="element-tag tag-electric">Electric</span>
+            <img src="assets/images/egg-voltix.svg" alt="Voltix Egg" class="egg-art">
+            <h3>Voltix</h3>
+            <p class="egg-desc">An energetic electric fox crackling with packet-speed curiosity and golden sparks.</p>
+            <span class="egg-trait">Trait: Rapid Learner (+Streak Glow)</span>
+          </button>
+
+          <button type="button" class="egg-choice-card egg-aquabub" data-species="aquabub">
+            <span class="element-tag tag-water">Water</span>
+            <img src="assets/images/egg-aquabub.svg" alt="Aquabub Egg" class="egg-art">
+            <h3>Aquabub</h3>
+            <p class="egg-desc">A cheerful water dragon gliding effortlessly through data streams and bubbly tides.</p>
+            <span class="egg-trait">Trait: Flow Master (Calm &amp; Resilient)</span>
+          </button>
+
+          <button type="button" class="egg-choice-card egg-florabbit" data-species="florabbit">
+            <span class="element-tag tag-nature">Nature</span>
+            <img src="assets/images/egg-florabbit.svg" alt="Florabbit Egg" class="egg-art">
+            <h3>Florabbit</h3>
+            <p class="egg-desc">A gentle blooming forest rabbit whose petal ears tune into harmonious network trees.</p>
+            <span class="egg-trait">Trait: Heartbound (Fast Affection)</span>
+          </button>
+        </div>
+        <div class="intro-actions">
+          <button id="btn-egg-back" class="game-btn btn-ghost">Back</button>
+          <button id="btn-hatch-egg" class="game-btn btn-gold btn-lg" disabled>Hatch Selected Egg!</button>
+        </div>
+      </div>
+
+      <!-- Step 4: Animated Hatching Sequence -->
+      <div id="intro-step-hatch" class="intro-step">
+        <span class="step-pill">Hatching Ceremony!</span>
+        <h2 id="hatch-status-title">Something is stirring inside...</h2>
+        <div id="hatch-stage" class="hatch-stage">
+          <div id="hatch-particles" class="hatch-particles"></div>
+          <div id="hatch-egg-wrap" class="hatch-egg-wrap"></div>
+          <div id="hatch-reveal-wrap" class="hatch-reveal-wrap hidden"></div>
+        </div>
+        <p id="hatch-hint-text" class="hatch-hint">Tap the egg or watch the elemental glow build!</p>
+      </div>
+
+      <!-- Step 5: Name Pet & Begin -->
+      <div id="intro-step-petname" class="intro-step">
+        <span class="step-pill">Step 3 of 3</span>
+        <h2 id="petname-title">Your NetPet Hatched!</h2>
+        <div id="petname-preview" class="petname-preview"></div>
+        <p id="petname-speech" class="pet-intro-quote">"Chirp! Ready to explore computer networks together?"</p>
+        <div class="input-group-fancy">
+          <label for="input-pet-name">Give Your NetPet a Name</label>
+          <input type="text" id="input-pet-name" maxlength="20" placeholder="Voltix" autocomplete="off">
+        </div>
+        <div class="intro-actions">
+          <button id="btn-begin-adventure" class="game-btn btn-emerald btn-lg">Enter NetPet World!</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- MAIN GAME APPLICATION SHELL                                            -->
+  <!-- ====================================================================== -->
+  <div id="game-app" class="game-app hidden">
+    <!-- TOP BAR -->
+    <header class="top-bar">
+      <div class="top-left">
+        <img src="assets/images/favicon.svg" alt="" class="top-emblem">
+        <div class="identity-cluster">
+          <div class="identity-row">
+            <span id="hud-player-name" class="player-name">Trainer</span>
+            <span id="hud-title-badge" class="title-pill">Network Beginner</span>
+          </div>
+          <div class="identity-sub">
+            Partner: <strong id="hud-pet-name">Voltix</strong>
+            <span class="dot-sep">&bull;</span>
+            <span id="hud-streak-pill" class="streak-mini">Streak: 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div class="level-xp-box" title="Experience Points toward next level">
+          <span class="level-badge">Lv. <strong id="hud-level">1</strong></span>
+          <div class="xp-bar-wrap">
+            <div class="xp-bar-track">
+              <div id="hud-xp-fill" class="xp-bar-fill" style="width:0%"></div>
+            </div>
+            <span id="hud-xp-text" class="xp-bar-text">0 / 100 XP</span>
+          </div>
+        </div>
+
+        <div class="coin-pill" title="NetCoins (Virtual Currency)">
+          <img src="assets/images/icon-coin.svg" alt="NetCoins" class="coin-icon">
+          <span id="hud-coins">100</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-cycle-time" class="icon-chip" title="Cycle Day / Sunset / Night">
+          <span id="hud-time-label">Day</span>
+        </button>
+        <button id="btn-quick-audio" class="icon-chip" title="Toggle Audio">Sound On</button>
+        <button id="btn-learning-capability" class="game-btn btn-sm capability-btn tier-novice" title="View Player Learning Capability Breakdown">
+          <span class="cap-dot" aria-hidden="true"></span>
+          <span id="hud-capability-label">Skill: Novice (0%)</span>
+        </button>
+        <button id="btn-open-dashboard" class="game-btn btn-indigo btn-sm">Dashboard</button>
+        <button id="btn-open-lecturer" class="game-btn btn-purple btn-sm">Lecturer</button>
+        <button id="btn-open-settings" class="game-btn btn-slate btn-sm" title="Settings &amp; Save">Settings</button>
+      </div>
+    </header>
+
+    <!-- MOBILE SECTION SWITCHER (visible on small screens <= 780px) -->
+    <div id="mobile-view-tabs" class="mobile-view-tabs" role="tablist" aria-label="Mobile sections">
+      <button type="button" class="mobile-tab-btn active" data-mob-tab="world" role="tab" aria-selected="true">Pet World</button>
+      <button type="button" class="mobile-tab-btn" data-mob-tab="stats" role="tab" aria-selected="false">Stats &amp; Rooms</button>
+      <button type="button" class="mobile-tab-btn" data-mob-tab="quests" role="tab" aria-selected="false">Quests</button>
+    </div>
+
+    <!-- MAIN 3-COLUMN WORKSPACE -->
+    <main class="main-grid mob-show-world" id="main-grid">
+      <!-- LEFT PANEL: Pet Stats, Emotion & Growth Stage -->
+      <aside class="panel left-panel" aria-label="Pet Status">
+        <div class="pet-status-header">
+          <div class="stage-emotion-row">
+            <span id="hud-stage-badge" class="stage-pill">Baby</span>
+            <span id="hud-emotion-badge" class="emotion-pill emo-happy">Happy</span>
+          </div>
+          <div class="evo-mini-box">
+            <div class="evo-mini-top">
+              <span>Evolution Progress</span>
+              <span id="hud-evo-pct">0%</span>
+            </div>
+            <div class="mini-progress-track">
+              <div id="hud-evo-fill" class="mini-progress-fill" style="width:0%"></div>
+            </div>
+            <button id="btn-evolve-now" class="game-btn btn-gold btn-sm full-width hidden pulse-glow">
+              Evolve in Chamber!
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-list" id="stats-list">
+          <!-- Dynamically populated animated stat bars -->
+        </div>
+
+        <div class="env-switcher-box">
+          <div class="panel-section-title">Explore Environments</div>
+          <div id="env-switcher-grid" class="env-switcher-grid">
+            <!-- 8 Interactive Environments -->
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTRE PANEL: Interactive World Stage & Animated Pet -->
+      <section class="panel centre-stage-panel" aria-label="Interactive Pet World">
+        <div id="env-stage" class="env-stage env-bedroom">
+          <!-- Sky, Sun/Moon, Clouds, Stars, Room Architecture, Interactive Props, Decor -->
+          <div id="env-sky-layer" class="env-sky-layer"></div>
+          <div id="env-scene-svg" class="env-scene-svg"></div>
+          <div id="env-decor-layer" class="env-decor-layer"></div>
+          <div id="env-props-layer" class="env-props-layer"></div>
+
+          <!-- Environment Title & Hint Pill -->
+          <div class="stage-top-overlay">
+            <span id="stage-env-name" class="env-badge">Pet Bedroom</span>
+            <span id="stage-bond-badge" class="bond-badge">Bond Lv. 1</span>
+          </div>
+
+          <!-- Pet Speech Bubble -->
+          <div id="pet-speech-bubble" class="pet-speech-bubble">
+            <p id="pet-speech-text">Hi! I'm so excited to learn networking with you today!</p>
+            <button id="pet-speech-cta" class="speech-cta hidden">Help Now</button>
+          </div>
+
+          <!-- Animated Original SVG Pet -->
+          <div id="pet-wrapper" class="pet-wrapper" role="button" tabindex="0" aria-label="Interact with your NetPet">
+            <div id="pet-fx-layer" class="pet-fx-layer"></div>
+            <div id="pet-svg-host" class="pet-svg-host"></div>
+            <div id="pet-dirt-layer" class="pet-dirt-layer"></div>
+            <div class="pet-shadow"></div>
+          </div>
+
+          <!-- Floating Feedback & Particle Layer -->
+          <div id="stage-particles" class="stage-particles" aria-hidden="true"></div>
+
+          <!-- Interactive Activity Overlay (Shower Scrubbing, Walk Scenery, Sleep Dimmer, Heal Aura) -->
+          <div id="stage-activity-overlay" class="stage-activity-overlay hidden"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Current Request, Daily Rewards, Missions, Achievements -->
+      <aside class="panel right-panel" aria-label="Requests and Quests">
+        <div class="quest-card request-card" id="current-request-card">
+          <div class="quest-card-head">
+            <span class="quest-title">Current Pet Request</span>
+            <span id="request-urgency-pill" class="urgency-pill normal">Calm</span>
+          </div>
+          <p id="request-message" class="request-message">Your NetPet is happy and exploring! Try any activity below to train and bond.</p>
+          <button id="btn-fulfill-request" class="game-btn btn-gold btn-sm full-width">Fulfill Request</button>
+        </div>
+
+        <div class="quest-card daily-reward-card">
+          <div class="quest-card-head">
+            <span class="quest-title">Daily Reward</span>
+            <span id="daily-day-pill" class="mini-chip">Day 1</span>
+          </div>
+          <p id="daily-reward-text" class="small-muted">Claim your daily NetCoins &amp; XP gift!</p>
+          <button id="btn-claim-daily" class="game-btn btn-emerald btn-sm full-width">Claim Daily Gift (+40 Coins)</button>
+        </div>
+
+        <div class="quest-card missions-card">
+          <div class="quest-card-head">
+            <span class="quest-title">Daily Missions</span>
+            <span id="missions-count-pill" class="mini-chip">0/3</span>
+          </div>
+          <div id="daily-missions-list" class="missions-list"></div>
+        </div>
+
+        <div class="quest-card achievements-mini-card">
+          <div class="quest-card-head">
+            <span class="quest-title">Achievements</span>
+            <span id="ach-count-pill" class="mini-chip">0/16</span>
+          </div>
+          <div id="recent-achievements-list" class="recent-ach-grid"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM ACTION NAVIGATION DOCK -->
+    <nav class="bottom-dock" aria-label="Pet Care and Game Activities">
+      <button class="dock-btn" data-action="feed" id="dock-feed">
+        <span class="dock-icon" data-icon="feed"></span>
+        <span class="dock-label">Feed</span>
+        <span class="dock-alert hidden" id="alert-feed">!</span>
+      </button>
+      <button class="dock-btn" data-action="shower" id="dock-shower">
+        <span class="dock-icon" data-icon="shower"></span>
+        <span class="dock-label">Shower</span>
+        <span class="dock-alert hidden" id="alert-shower">!</span>
+      </button>
+      <button class="dock-btn" data-action="walk" id="dock-walk">
+        <span class="dock-icon" data-icon="walk"></span>
+        <span class="dock-label">Walk</span>
+        <span class="dock-alert hidden" id="alert-walk">!</span>
+      </button>
+      <button class="dock-btn" data-action="play" id="dock-play">
+        <span class="dock-icon" data-icon="play"></span>
+        <span class="dock-label">Play</span>
+        <span class="dock-alert hidden" id="alert-play">!</span>
+      </button>
+      <button class="dock-btn" data-action="sleep" id="dock-sleep">
+        <span class="dock-icon" data-icon="sleep"></span>
+        <span class="dock-label">Sleep</span>
+        <span class="dock-alert hidden" id="alert-sleep">!</span>
+      </button>
+      <button class="dock-btn" data-action="heal" id="dock-heal">
+        <span class="dock-icon" data-icon="heal"></span>
+        <span class="dock-label">Heal</span>
+        <span class="dock-alert hidden" id="alert-heal">!</span>
+      </button>
+      <button class="dock-btn dock-accent-gold" data-action="shop" id="dock-shop">
+        <span class="dock-icon" data-icon="shop"></span>
+        <span class="dock-label">Shop</span>
+      </button>
+      <button class="dock-btn dock-accent-violet" data-action="adventure" id="dock-adventure">
+        <span class="dock-icon" data-icon="adventure"></span>
+        <span class="dock-label">Adventure</span>
+      </button>
+      <button class="dock-btn dock-accent-cyan" data-action="training" id="dock-training">
+        <span class="dock-icon" data-icon="training"></span>
+        <span class="dock-label">Training</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- UNIVERSAL MODAL HOST + SPECIALIZED OVERLAYS                            -->
+  <!-- ====================================================================== -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h2 id="modal-title">Modal</h2>
+          <span id="modal-subtitle" class="modal-subtitle"></span>
+        </div>
+        <button id="modal-close-btn" class="modal-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- EVOLUTION CEREMONY FULLSCREEN OVERLAY -->
+  <div id="evolution-overlay" class="evolution-overlay hidden" role="dialog" aria-modal="true" aria-label="Pet Evolution Ceremony">
+    <div class="evo-vortex"></div>
+    <div id="evo-particles" class="evo-particles"></div>
+    <div class="evo-content">
+      <span class="step-pill">EVOLUTION CEREMONY!</span>
+      <h2 id="evo-headline">What? Your NetPet is evolving!</h2>
+      <div id="evo-stage-visual" class="evo-stage-visual"></div>
+      <p id="evo-subtext" class="evo-subtext"></p>
+      <button id="btn-evo-continue" class="game-btn btn-gold btn-lg hidden">Awesome! Continue</button>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE TUTORIAL OVERLAY -->
+  <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-label="Interactive Tutorial">
+    <div class="tutorial-card">
+      <span id="tut-step-badge" class="step-pill">Tutorial 1 / 6</span>
+      <h3 id="tut-title">Welcome to NetPet Adventure!</h3>
+      <p id="tut-text"></p>
+      <div class="tutorial-actions">
+        <button id="btn-tut-skip" class="game-btn btn-ghost btn-sm">Skip</button>
+        <button id="btn-tut-next" class="game-btn btn-gold btn-sm">Next Tip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- SCRIPTS (relative paths, zero server dependencies) -->
+  <script src="questions.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
