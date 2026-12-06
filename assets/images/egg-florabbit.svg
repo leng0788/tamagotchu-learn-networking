@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 160" role="img" aria-label="Florabbit Nature Egg">
+  <defs>
+    <radialGradient id="fEgg" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#F1F8E9"/>
+      <stop offset="45%" stop-color="#81C784"/>
+      <stop offset="85%" stop-color="#2E7D32"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </radialGradient>
+    <radialGradient id="fAura" cx="50%" cy="55%" r="50%">
+      <stop offset="0%" stop-color="#A5D6A7" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#A5D6A7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="70" cy="140" rx="40" ry="11" fill="#1E1B4B" opacity="0.22"/>
+  <circle cx="70" cy="84" r="64" fill="url(#fAura)"/>
+  <path d="M70 18 C40 18, 22 58, 24 96 C26 126, 45 142, 70 142 C95 142, 114 126, 116 96 C118 58, 100 18, 70 18 Z" fill="url(#fEgg)" stroke="#144019" stroke-width="3.5"/>
+  <path d="M34 102 C46 72, 64 78, 70 100 C76 74, 96 72, 106 102" fill="none" stroke="#DCEDC8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M70 22 C60 8, 42 12, 46 24 C56 26, 64 24, 70 22 Z" fill="#66BB6A" stroke="#144019" stroke-width="2.5"/>
+  <path d="M70 22 C82 8, 98 12, 94 24 C84 26, 76 24, 70 22 Z" fill="#81C784" stroke="#144019" stroke-width="2.5"/>
+  <circle cx="70" cy="78" r="10" fill="#FF80AB" stroke="#AD1457" stroke-width="2"/>
+  <circle cx="70" cy="78" r="4" fill="#FFF59D"/>
+  <ellipse cx="52" cy="44" rx="10" ry="18" transform="rotate(-18 52 44)" fill="#FFFFFF" opacity="0.45"/>
+</svg>
