@@ -717,6 +717,798 @@
   };
 
   // ==========================================================================
+  // 3B. REAL-TIME 3D VOLUMETRIC PET ENGINE (MANUAL 360° ROTATION + LIGHTING)
+  // ==========================================================================
+  const Pet3DEngine = {
+    canvas: null,
+    ctx: null,
+    rafId: null,
+    yaw: 0.24,
+    pitch: 0.12,
+    targetYaw: null,
+    targetPitch: null,
+    velYaw: 0,
+    velPitch: 0,
+    autoSpin: false,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    dragDist: 0,
+    actionMode: 'idle', // idle | eating | walk
+    t: 0,
+
+    hexToRgb(hex) {
+      const h = (hex || '#ffffff').replace('#', '');
+      const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+      const n = parseInt(full, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    },
+
+    shade(hex, factor) {
+      const [r, g, b] = this.hexToRgb(hex);
+      const c = v => Math.max(0, Math.min(255, Math.round(v * factor)));
+      return `rgb(${c(r)},${c(g)},${c(b)})`;
+    },
+
+    mixColor(hex1, hex2, amt) {
+      const a = this.hexToRgb(hex1), b = this.hexToRgb(hex2);
+      const m = i => Math.round(a[i] + (b[i] - a[i]) * amt);
+      return `rgb(${m(0)},${m(1)},${m(2)})`;
+    },
+
+    rot(x, y, z, yaw, pitch) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = x * cy + z * sy;
+      const z1 = -x * sy + z * cy;
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      return { x: x1, y: y2, z: z2 };
+    },
+
+    project(p, cx, cy, focal, camZ) {
+      const scale = focal / Math.max(80, camZ - p.z);
+      return { sx: cx + p.x * scale, sy: cy - p.y * scale, s: scale, z: p.z };
+    },
+
+    init(onTapCuddle) {
+      const canvas = document.getElementById('pet-3d-canvas');
+      const wrap = document.getElementById('pet-wrapper');
+      if (!canvas || !wrap) return;
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+
+      const onDown = e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        this.dragging = true;
+        this.autoSpin = false;
+        this.targetYaw = null;
+        this.targetPitch = null;
+        this.velYaw = 0;
+        this.velPitch = 0;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.dragDist = 0;
+        wrap.classList.add('dragging-3d');
+        const autoBtn = document.getElementById('btn-3d-auto');
+        if (autoBtn) autoBtn.classList.remove('active');
+        if (wrap.setPointerCapture && e.pointerId !== undefined) {
+          try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      };
+
+      const onMove = e => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.dragDist += Math.hypot(dx, dy);
+        this.yaw += dx * 0.0135;
+        this.pitch = Math.max(-0.52, Math.min(0.68, this.pitch + dy * 0.0105));
+        this.velYaw = dx * 0.0135;
+        this.velPitch = dy * 0.008;
+      };
+
+      const onUp = () => {
+        if (!this.dragging) return;
+        this.dragging = false;
+        wrap.classList.remove('dragging-3d');
+        if (this.dragDist < 7 && typeof onTapCuddle === 'function') {
+          onTapCuddle();
+        }
+      };
+
+      wrap.addEventListener('pointerdown', onDown);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+
+      wrap.addEventListener('keydown', e => {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); this.rotateBy(-0.55); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); this.rotateBy(0.55); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.pitch = Math.max(-0.52, this.pitch - 0.16); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); this.pitch = Math.min(0.68, this.pitch + 0.16); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onTapCuddle) onTapCuddle(); }
+      });
+
+      const leftBtn = document.getElementById('btn-3d-left');
+      const rightBtn = document.getElementById('btn-3d-right');
+      const autoBtn = document.getElementById('btn-3d-auto');
+      const resetBtn = document.getElementById('btn-3d-reset');
+
+      if (leftBtn) leftBtn.onclick = e => { e.stopPropagation(); AudioEngine.play('click'); this.rotateBy(-Math.PI / 4); };
+      if (rightBtn) rightBtn.onclick = e => { e.stopPropagation(); AudioEngine.play('click'); this.rotateBy(Math.PI / 4); };
+      if (autoBtn) {
+        autoBtn.onclick = e => {
+          e.stopPropagation();
+          AudioEngine.play('click');
+          this.autoSpin = !this.autoSpin;
+          this.targetYaw = null;
+          autoBtn.classList.toggle('active', this.autoSpin);
+        };
+      }
+      if (resetBtn) {
+        resetBtn.onclick = e => {
+          e.stopPropagation();
+          AudioEngine.play('click');
+          this.autoSpin = false;
+          if (autoBtn) autoBtn.classList.remove('active');
+          this.targetYaw = 0.24;
+          this.targetPitch = 0.12;
+          this.velYaw = 0;
+          this.velPitch = 0;
+        };
+      }
+
+      this.start();
+    },
+
+    rotateBy(deltaYaw) {
+      this.autoSpin = false;
+      const autoBtn = document.getElementById('btn-3d-auto');
+      if (autoBtn) autoBtn.classList.remove('active');
+      const base = this.targetYaw !== null ? this.targetYaw : this.yaw;
+      this.targetYaw = base + deltaYaw;
+    },
+
+    setActionMode(mode) {
+      this.actionMode = mode || 'idle';
+    },
+
+    start() {
+      if (this.rafId) return;
+      const tick = () => {
+        this.rafId = requestAnimationFrame(tick);
+        if (!state || document.getElementById('game-app').classList.contains('hidden')) return;
+        const reduced = document.body.classList.contains('reduced-motion');
+        if (!reduced) this.t += 0.032;
+
+        if (!this.dragging) {
+          if (this.targetYaw !== null) {
+            const diff = this.targetYaw - this.yaw;
+            this.yaw += diff * 0.16;
+            if (Math.abs(diff) < 0.004) { this.yaw = this.targetYaw; this.targetYaw = null; }
+          } else if (this.autoSpin && !reduced) {
+            this.yaw += 0.018;
+          } else {
+            this.yaw += this.velYaw;
+            this.velYaw *= 0.92;
+            if (Math.abs(this.velYaw) < 0.0005) this.velYaw = 0;
+          }
+          if (this.targetPitch !== null) {
+            const dp = this.targetPitch - this.pitch;
+            this.pitch += dp * 0.16;
+            if (Math.abs(dp) < 0.004) { this.pitch = this.targetPitch; this.targetPitch = null; }
+          } else {
+            this.pitch = Math.max(-0.52, Math.min(0.68, this.pitch + this.velPitch));
+            this.velPitch *= 0.88;
+            if (Math.abs(this.velPitch) < 0.0005) this.velPitch = 0;
+          }
+        }
+
+        // Normalize yaw gently when not tweening to a target
+        if (this.targetYaw === null && (this.yaw > Math.PI * 4 || this.yaw < -Math.PI * 4)) {
+          this.yaw = this.yaw % (Math.PI * 2);
+        }
+
+        this.renderFrame();
+      };
+      this.rafId = requestAnimationFrame(tick);
+    },
+
+    renderFrame() {
+      const ctx = this.ctx;
+      const canvas = this.canvas;
+      if (!ctx || !canvas || !state) return;
+
+      const W = canvas.width, H = canvas.height;
+      const cx = W * 0.5, cy = H * 0.55;
+      const focal = 640, camZ = 410;
+      ctx.clearRect(0, 0, W, H);
+
+      const sp = SPECIES[state.pet.species] || SPECIES.voltix;
+      const c = sp.colors;
+      const stage = state.pet.stage || 1;
+      const emo = state.pet.emotion || 'happy';
+      const eq = state.inventory.equipped || {};
+      const t = this.t;
+      const reduced = document.body.classList.contains('reduced-motion');
+
+      // Dynamic motion offsets based on emotion & active care animation
+      let bobY = reduced ? 0 : Math.sin(t * 2.1) * 4.5;
+      let shakeX = 0;
+      let headNod = 0;
+      let walkSwing = 0;
+      const breathe = reduced ? 1 : 1 + Math.sin(t * 2.1) * 0.025;
+      const tailWag = reduced ? 0 : Math.sin(t * 3.8) * 14;
+      const wingFlap = reduced ? 0 : Math.sin(t * 4.4) * 11;
+      const blinkCycle = (t * 0.42) % 3.6;
+      const isBlinking = !reduced && blinkCycle > 3.45;
+
+      if (this.actionMode === 'eating') {
+        bobY = Math.abs(Math.sin(t * 8)) * 7;
+        headNod = Math.sin(t * 10) * 6;
+      } else if (this.actionMode === 'walk') {
+        bobY = Math.abs(Math.sin(t * 6.5)) * 14;
+        walkSwing = Math.sin(t * 6.5) * 13;
+      } else if (emo === 'excited' || emo === 'affectionate' || emo === 'proud') {
+        bobY = reduced ? 0 : Math.abs(Math.sin(t * 4.6)) * 18;
+      } else if (emo === 'sleepy') {
+        bobY = reduced ? -4 : -5 + Math.sin(t * 1.1) * 2.5;
+      } else if (emo === 'sad' || emo === 'lonely' || emo === 'sick') {
+        bobY = -6;
+      } else if (emo === 'angry') {
+        shakeX = reduced ? 0 : Math.sin(t * 18) * 4;
+      }
+
+      const yaw = this.yaw;
+      const pitch = this.pitch;
+      const drawList = [];
+
+      const addEllipsoid = (x, y, z, rx, ry, rz, baseCol, lightCol, strokeCol, opts = {}) => {
+        const p = this.rot(x + shakeX, y + bobY, z, yaw, pitch);
+        const proj = this.project(p, cx, cy, focal, camZ);
+        // Project rotated semi-axes to get true 3D foreshortening
+        const ax = this.rot(rx, 0, 0, yaw, pitch);
+        const ay = this.rot(0, ry, 0, yaw, pitch);
+        const az = this.rot(0, 0, rz, yaw, pitch);
+        const prx = Math.hypot(ax.x, ay.x, az.x) * proj.s;
+        const pry = Math.hypot(ax.y, ay.y, az.y) * proj.s;
+        drawList.push({
+          z: p.z + (opts.zBias || 0),
+          draw: () => {
+            ctx.save();
+            ctx.translate(proj.sx, proj.sy);
+            if (opts.tilt) ctx.rotate(opts.tilt);
+            const g = ctx.createRadialGradient(-prx * 0.34, -pry * 0.36, Math.min(prx, pry) * 0.08, 0, 0, Math.max(prx, pry) * 1.12);
+            g.addColorStop(0, lightCol || this.mixColor(baseCol, '#FFFFFF', 0.55));
+            g.addColorStop(0.55, baseCol);
+            g.addColorStop(1, opts.darkCol || this.shade(baseCol, 0.68));
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, Math.max(1.5, prx), Math.max(1.5, pry), 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (strokeCol) {
+              ctx.strokeStyle = strokeCol;
+              ctx.lineWidth = (opts.strokeW || 3) * (proj.s * 0.85);
+              ctx.stroke();
+            }
+            if (opts.gloss) {
+              ctx.fillStyle = 'rgba(255,255,255,0.42)';
+              ctx.beginPath();
+              ctx.ellipse(-prx * 0.3, -pry * 0.34, prx * 0.28, pry * 0.16, -0.45, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        });
+      };
+
+      const addPoly = (pts3d, baseCol, strokeCol, opts = {}) => {
+        const rPts = pts3d.map(pt => this.rot(pt[0] + shakeX, pt[1] + bobY, pt[2], yaw, pitch));
+        const pPts = rPts.map(rp => this.project(rp, cx, cy, focal, camZ));
+        const avgZ = rPts.reduce((a, b) => a + b.z, 0) / rPts.length;
+        // Compute 3D face normal for directional studio shading
+        const v1 = { x: rPts[1].x - rPts[0].x, y: rPts[1].y - rPts[0].y, z: rPts[1].z - rPts[0].z };
+        const v2 = { x: rPts[2].x - rPts[0].x, y: rPts[2].y - rPts[0].y, z: rPts[2].z - rPts[0].z };
+        let nx = v1.y * v2.z - v1.z * v2.y;
+        let ny = v1.z * v2.x - v1.x * v2.z;
+        let nz = v1.x * v2.y - v1.y * v2.x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        // Double-sided lighting (always face camera for ribbons/wings/ears)
+        if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const ndl = Math.max(0, nx * -0.42 + ny * 0.72 + nz * 0.56);
+        const lit = 0.72 + ndl * 0.42;
+
+        drawList.push({
+          z: avgZ + (opts.zBias || 0),
+          draw: () => {
+            ctx.save();
+            ctx.globalAlpha = opts.alpha !== undefined ? opts.alpha : 1;
+            ctx.beginPath();
+            ctx.moveTo(pPts[0].sx, pPts[0].sy);
+            for (let i = 1; i < pPts.length; i++) ctx.lineTo(pPts[i].sx, pPts[i].sy);
+            ctx.closePath();
+            ctx.fillStyle = opts.unlit ? baseCol : this.shade(baseCol, lit);
+            ctx.fill();
+            if (strokeCol) {
+              ctx.strokeStyle = strokeCol;
+              ctx.lineWidth = (opts.strokeW || 2.8) * (pPts[0].s * 0.8);
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        });
+      };
+
+      const addRing3D = (cx0, cy0, cz0, radius, segs, col, lineW = 4.5, tiltX = 0.2) => {
+        for (let i = 0; i < segs; i++) {
+          const a1 = (i / segs) * Math.PI * 2;
+          const a2 = ((i + 1) / segs) * Math.PI * 2;
+          const p1 = this.rot(cx0 + Math.cos(a1) * radius + shakeX, cy0 + Math.sin(a1) * radius * tiltX + bobY, cz0 + Math.sin(a1) * radius, yaw, pitch);
+          const p2 = this.rot(cx0 + Math.cos(a2) * radius + shakeX, cy0 + Math.sin(a2) * radius * tiltX + bobY, cz0 + Math.sin(a2) * radius, yaw, pitch);
+          const pr1 = this.project(p1, cx, cy, focal, camZ);
+          const pr2 = this.project(p2, cx, cy, focal, camZ);
+          drawList.push({
+            z: (p1.z + p2.z) * 0.5,
+            draw: () => {
+              ctx.save();
+              ctx.strokeStyle = col;
+              ctx.lineWidth = lineW * pr1.s;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(pr1.sx, pr1.sy);
+              ctx.lineTo(pr2.sx, pr2.sy);
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+        }
+      };
+
+      // 1. Soft 3D Ground Shadow (drawn first underneath everything)
+      const shadowScale = Math.max(0.65, 1 - Math.max(0, bobY) * 0.015);
+      ctx.save();
+      const sg = ctx.createRadialGradient(cx, cy + 148, 12, cx, cy + 148, 134 * shadowScale);
+      sg.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+      sg.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 148, 134 * shadowScale, 32 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Stage proportions (distinct silhouettes across Baby -> Juvenile -> Adult -> Legendary)
+      const bodyRx = stage === 1 ? 45 : stage === 2 ? 43 : stage === 3 ? 46 : 48;
+      const bodyRy = (stage === 1 ? 39 : stage === 2 ? 46 : stage === 3 ? 50 : 52) * breathe;
+      const bodyRz = stage === 1 ? 43 : 42;
+      const bodyY = stage === 1 ? -32 : -36;
+      const headR = stage === 1 ? 49 : stage === 2 ? 46 : 45;
+      const headY = (stage === 1 ? 38 : stage === 2 ? 46 : 52) - headNod * 0.4;
+      const bellyCol = state.pet.species === 'aquabub' ? '#E0F7FA' : state.pet.species === 'florabbit' ? '#F1F8E9' : '#FFF9DB';
+
+      // 2. Legendary / Adult 3D Elemental Aura Halo & Orbiting Crystals
+      if (stage >= 3) {
+        addRing3D(0, bodyY + 18, 0, stage === 4 ? 92 : 76, 28, stage === 4 ? 'rgba(253,224,71,0.58)' : 'rgba(56,189,248,0.34)', stage === 4 ? 5 : 3.5, 0.14);
+      }
+      if (stage === 4) {
+        addRing3D(0, headY + 58, -14, 34, 20, '#FDE047', 5, 0.28);
+        for (let k = 0; k < 3; k++) {
+          const ang = t * 1.4 + (k * Math.PI * 2) / 3;
+          addEllipsoid(Math.cos(ang) * 86, headY + Math.sin(t * 2 + k) * 14, Math.sin(ang) * 86, 8.5, 8.5, 8.5, c.accent, '#FFFFFF', '#FFFFFF', { strokeW: 1.6, gloss: true });
+        }
+      }
+
+      // 3. Core 3D Torso, Belly & 4 Paws
+      addEllipsoid(0, bodyY, 0, bodyRx, bodyRy, bodyRz, c.main, c.light, c.stroke, { darkCol: c.dark, gloss: true });
+      addEllipsoid(0, bodyY - 2, bodyRz * 0.52, bodyRx * 0.58, bodyRy * 0.64, bodyRz * 0.54, bellyCol, '#FFFFFF', null, { zBias: 1 });
+
+      // 4 Paws (front & back pairs give full 3D depth when rotated sideways/back!)
+      const footY = bodyY - bodyRy + 8;
+      const pawCol = stage >= 2 && state.pet.species === 'voltix' ? c.dark : c.main;
+      addEllipsoid(-24, footY + Math.max(0, walkSwing * 0.35), 22 + walkSwing * 0.5, 14, 11, 17, pawCol, c.light, c.stroke, { darkCol: c.dark });
+      addEllipsoid(24, footY + Math.max(0, -walkSwing * 0.35), 22 - walkSwing * 0.5, 14, 11, 17, pawCol, c.light, c.stroke, { darkCol: c.dark });
+      addEllipsoid(-22, footY + Math.max(0, -walkSwing * 0.3), -20 - walkSwing * 0.4, 13, 10, 15, c.dark, c.main, c.stroke, { darkCol: c.dark });
+      addEllipsoid(22, footY + Math.max(0, walkSwing * 0.3), -20 + walkSwing * 0.4, 13, 10, 15, c.dark, c.main, c.stroke, { darkCol: c.dark });
+
+      // Little 3D Arms / Front Flippers
+      addEllipsoid(-bodyRx + 4, bodyY + 10, 16, 11, 16, 12, c.main, c.light, c.stroke, { darkCol: c.dark });
+      addEllipsoid(bodyRx - 4, bodyY + 10, 16, 11, 16, 12, c.main, c.light, c.stroke, { darkCol: c.dark });
+
+      // 4. 3D Head & Rounded Snout
+      addEllipsoid(0, headY, 4, headR, headR * 0.92, headR * 0.94, c.main, c.light, c.stroke, { darkCol: c.dark, gloss: true });
+      addEllipsoid(0, headY - 12, headR * 0.72, 18, 12, 16, c.light, '#FFFFFF', null, { zBias: 1 });
+
+      // 5. Species-Specific & Evolution-Stage-Specific 3D Ears, Tails, Wings, Horns & Crests!
+      if (state.pet.species === 'voltix') {
+        // Pointed 3D Fox Ears
+        const earH = stage === 1 ? 50 : stage === 2 ? 62 : 68;
+        const innerEar = stage >= 2 ? '#00E5FF' : '#FFF3B0';
+        const earTw = reduced ? 0 : Math.sin(t * 2.4) * 3;
+        [-1, 1].forEach(side => {
+          const ex = side * 26;
+          addPoly([[ex - side * 12, headY + 22, 10], [ex + side * 14, headY + 18, -14], [ex + side * (24 + earTw), headY + earH, -4]], c.main, c.stroke);
+          addPoly([[ex - side * 12, headY + 22, 10], [ex + side * 14, headY + 18, 12], [ex + side * (24 + earTw), headY + earH, -4]], c.light, c.stroke);
+          addPoly([[ex - side * 5, headY + 24, 12], [ex + side * 9, headY + 22, 12], [ex + side * (18 + earTw), headY + earH - 12, 2]], innerEar, null, { zBias: 2 });
+        });
+        // Forehead Electric Crest
+        addPoly([[-9, headY + 34, 24], [9, headY + 34, 24], [0, headY + (stage >= 3 ? 62 : 52), 18]], stage >= 2 ? '#00E5FF' : c.light, c.stroke);
+
+        // Fluffy Electric Collar Ruff (Stage 2+)
+        if (stage >= 2) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            addEllipsoid(Math.cos(a) * 34, bodyY + bodyRy - 8, Math.sin(a) * 34, 15, 13, 15, '#FFF9DB', '#FFFFFF', c.stroke, { strokeW: 2 });
+          }
+        }
+
+        // 3D Lightning Bolt Tail(s) extending out the BACK (-Z)
+        const tailCount = stage === 4 ? 3 : stage === 3 ? 2 : 1;
+        const tailAngles = tailCount === 1 ? [0] : tailCount === 2 ? [-0.45, 0.45] : [-0.65, 0, 0.65];
+        tailAngles.forEach((ta, idx) => {
+          const tx = Math.sin(ta) * 58 + tailWag * (idx === 1 ? 0.6 : 1);
+          const tz = -bodyRz - 16 - Math.cos(ta) * 44;
+          const tailCol = idx === 1 && stage === 4 ? '#FFF59D' : c.accent;
+          addPoly([
+            [Math.sin(ta) * 14, bodyY - 8, -bodyRz + 6],
+            [tx * 0.45 - 8, bodyY + 14, tz * 0.55],
+            [tx * 0.72 + 12, bodyY + 10, tz * 0.75],
+            [tx, bodyY + 48 + stage * 5, tz],
+            [tx * 0.68 - 10, bodyY + 28, tz * 0.78],
+            [tx * 0.35 + 8, bodyY + 26, tz * 0.52]
+          ], tailCol, c.stroke, { strokeW: 2.6 });
+        });
+      } else if (state.pet.species === 'aquabub') {
+        // Swept 3D Fin Ears / Coral Horns
+        [-1, 1].forEach(side => {
+          if (stage >= 3) {
+            // Swept Pearl Dragon Horns
+            addPoly([[side * 22, headY + 24, 6], [side * 34, headY + 20, -10], [side * 56, headY + 62, -26]], stage === 4 ? '#7FFFD4' : '#E0F7FA', c.stroke);
+          } else {
+            addPoly([[side * 34, headY + 6, 8], [side * 34, headY + 22, -12], [side * 66, headY + 28, -14]], c.accent, c.stroke);
+          }
+        });
+        // Head Pearl / Crest / Tidal Crown
+        if (stage === 1) {
+          addEllipsoid(0, headY + 46, 8, 12, 12, 12, '#E0F7FA', '#FFFFFF', c.stroke, { gloss: true });
+        } else if (stage === 2) {
+          addPoly([[-8, headY + 36, 12], [8, headY + 36, 12], [0, headY + 64, -8]], '#7FFFD4', c.stroke);
+        } else if (stage === 4) {
+          // 3D Golden Tidal Crown
+          addPoly([[-22, headY + 36, 18], [-11, headY + 62, 16], [0, headY + 46, 20], [11, headY + 62, 16], [22, headY + 36, 18]], '#FDE047', c.stroke);
+        }
+        // Chest Gem (Stage 3+)
+        if (stage >= 3) {
+          addEllipsoid(0, bodyY + 12, bodyRz + 2, 10, 12, 7, '#7FFFD4', '#FFFFFF', c.stroke, { gloss: true, zBias: 4 });
+        }
+        // Dorsal Spine Fins along Back (-Z) — super cool when rotated!
+        for (let d = 0; d < 3; d++) {
+          addEllipsoid(0, bodyY + 18 - d * 18, -bodyRz - 4, 5, 9, 10, '#7FFFD4', '#FFFFFF', c.stroke, { strokeW: 1.8 });
+        }
+        // Curved 3D Aquatic Dragon Tail + Fin
+        addEllipsoid(tailWag * 0.35, bodyY - 14, -bodyRz - 18, 17, 15, 22, c.main, c.light, c.stroke, { darkCol: c.dark });
+        addEllipsoid(tailWag * 0.75, bodyY - 8, -bodyRz - 42, 13, 12, 18, c.main, c.light, c.stroke, { darkCol: c.dark });
+        addPoly([
+          [tailWag * 0.85, bodyY - 6, -bodyRz - 52],
+          [tailWag * 1.15 - 20, bodyY + 26, -bodyRz - 76],
+          [tailWag * 1.05, bodyY + 8, -bodyRz - 66],
+          [tailWag * 1.15 + 20, bodyY + 26, -bodyRz - 76]
+        ], c.accent, c.stroke);
+
+        // Flapping 3D Dragon Wings (Stage 2+)
+        if (stage >= 2) {
+          const wSpan = stage === 4 ? 105 : stage === 3 ? 92 : 76;
+          [-1, 1].forEach(side => {
+            addPoly([
+              [side * 24, bodyY + 18, -20],
+              [side * wSpan, bodyY + 52 + wingFlap, -52],
+              [side * (wSpan - 14), bodyY + 6 + wingFlap * 0.5, -46],
+              [side * 26, bodyY - 12, -24]
+            ], c.accent, stage === 4 ? '#FFFFFF' : c.stroke, { alpha: 0.88 });
+          });
+        }
+      } else {
+        // FLORABBIT — Tall 3D Bunny Petal Ears
+        const earLen = stage >= 2 ? 36 : 30;
+        const earTw = reduced ? 0 : Math.sin(t * 2.2) * 3;
+        [-1, 1].forEach(side => {
+          addEllipsoid(side * (24 + earTw * 0.3), headY + 52, -4, 13, earLen, 11, c.main, c.light, c.stroke, { darkCol: c.dark, tilt: side * 0.22 });
+          addEllipsoid(side * (24 + earTw * 0.3), headY + 50, 3, 6.5, earLen * 0.68, 6, '#FF80AB', '#FCE7F3', null, { tilt: side * 0.22, zBias: 2 });
+        });
+        // Blooming 3D Flower on Head
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          addEllipsoid(Math.cos(a) * 10, headY + 44, 12 + Math.sin(a) * 10, 7, 5, 7, '#FF80AB', '#FCE7F3', c.stroke, { strokeW: 1.5 });
+        }
+        addEllipsoid(0, headY + 46, 12, 5.5, 5.5, 5.5, '#FDE047', '#FFFFFF', null, { zBias: 3 });
+
+        // Emerald Leaf Collar wrapping 360° around neck (Stage 2+)
+        if (stage >= 2) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            addEllipsoid(Math.cos(a) * 36, bodyY + bodyRy - 10, Math.sin(a) * 36, 15, 9, 15, stage >= 3 ? '#2E7D32' : '#43A047', '#81C784', c.stroke, { strokeW: 1.8 });
+          }
+        }
+        // Fluffy 3D Cotton Blossom Tail on the Back (-Z)
+        addEllipsoid(tailWag * 0.35, bodyY - 12, -bodyRz - 14, 19, 18, 19, '#FFF9DB', '#FFFFFF', c.stroke, { gloss: true });
+        addEllipsoid(tailWag * 0.45, bodyY - 6, -bodyRz - 28, 10, 10, 10, '#FF80AB', '#FCE7F3', c.stroke, { strokeW: 1.8 });
+
+        // Stage 4 Sylvan Monarch Leaf Wings
+        if (stage === 4) {
+          [-1, 1].forEach(side => {
+            addPoly([
+              [side * 22, bodyY + 14, -22],
+              [side * 96, bodyY + 44 + wingFlap, -54],
+              [side * 78, bodyY - 12 + wingFlap * 0.4, -44],
+              [side * 24, bodyY - 18, -24]
+            ], '#43A047', '#FDE047', { alpha: 0.92 });
+          });
+        }
+      }
+
+      // 6. 3D Wearable Shop Accessories (true 3D wrap around head & neck!)
+      if (eq.neck === 'acc_cape') {
+        addPoly([
+          [-32, bodyY + bodyRy - 6, -12],
+          [32, bodyY + bodyRy - 6, -12],
+          [56, bodyY - bodyRy - 8, -56 + tailWag * 0.25],
+          [0, bodyY - bodyRy - 16, -64 + tailWag * 0.3],
+          [-56, bodyY - bodyRy - 8, -56 - tailWag * 0.25]
+        ], '#DC2626', '#FBBF24', { strokeW: 3.5 });
+      }
+      if (eq.neck === 'acc_scarf') {
+        addRing3D(0, bodyY + bodyRy - 4, 2, 34, 18, '#F43F5E', 10, 0.16);
+        addPoly([[18, bodyY + bodyRy - 6, -24], [32, bodyY + bodyRy - 10, -28], [38 + tailWag * 0.4, bodyY - 18, -46], [20 + tailWag * 0.3, bodyY - 20, -40]], '#FB7185', '#881337');
+      }
+      if (eq.hat === 'acc_wizard') {
+        addRing3D(0, headY + 38, 4, 46, 20, '#4338CA', 10, 0.14);
+        addRing3D(0, headY + 44, 4, 30, 16, '#FBBF24', 5, 0.14);
+        for (let s = 0; s < 6; s++) {
+          const a1 = (s / 6) * Math.PI * 2, a2 = ((s + 1) / 6) * Math.PI * 2;
+          addPoly([
+            [Math.cos(a1) * 32, headY + 40, 4 + Math.sin(a1) * 32],
+            [Math.cos(a2) * 32, headY + 40, 4 + Math.sin(a2) * 32],
+            [4, headY + 102, -4]
+          ], '#4F46E5', '#1E1B4B', { strokeW: 1.8 });
+        }
+      } else if (eq.hat === 'acc_crown') {
+        addRing3D(0, headY + 38, 4, 36, 18, '#16A34A', 5, 0.15);
+        const fCols = ['#FB7185', '#FDE047', '#C084FC', '#38BDF8', '#FB923C', '#F472B6'];
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          addEllipsoid(Math.cos(a) * 36, headY + 42, 4 + Math.sin(a) * 36, 9, 8, 9, fCols[i], '#FFFFFF', '#475569', { strokeW: 1.5 });
+        }
+      } else if (eq.hat === 'acc_detective') {
+        addEllipsoid(0, headY + 40, 4, 38, 22, 38, '#D97706', '#FBBF24', '#78350F', { darkCol: '#92400E' });
+        addEllipsoid(0, headY + 30, 34, 34, 6, 18, '#92400E', '#B45309', '#451A03');
+      }
+      if (eq.eyes === 'acc_visor') {
+        addPoly([
+          [-34, headY + 14, headR * 0.88],
+          [34, headY + 14, headR * 0.88],
+          [32, headY - 6, headR * 0.92],
+          [-32, headY - 6, headR * 0.92]
+        ], '#38BDF8', '#0284C7', { alpha: 0.56, zBias: 10, unlit: true });
+      }
+
+      // 7. 3D Dirt Smudges on the 3D Surface (when Hygiene < 55)
+      if (state.pet.stats.hygiene < 55) {
+        const dirtPts = [
+          [-26, bodyY + 6, bodyRz * 0.82],
+          [24, bodyY - 8, bodyRz * 0.78],
+          [0, bodyY + 4, -bodyRz * 0.86],
+          [-30, headY - 6, headR * 0.74],
+          [28, bodyY + 10, -bodyRz * 0.72]
+        ];
+        const cnt = state.pet.stats.hygiene < 30 ? 5 : 3;
+        dirtPts.slice(0, cnt).forEach(dp => {
+          addEllipsoid(dp[0], dp[1], dp[2], 10, 8, 6, '#784A22', '#925E30', null, { zBias: 6 });
+        });
+      }
+
+      // 8. 3D Surface-Mounted Facial Features (Eyes, Cheeks, Nose, Mouth, Emotion FX)
+      // Automatically foreshorten as the head turns and hide naturally when viewing from behind!
+      const headFrontNorm = this.rot(0, 0, 1, yaw, pitch);
+      const faceVisible = headFrontNorm.z > -0.15;
+      if (faceVisible) {
+        const eyeBaseZ = 4 + headR * 0.86;
+        // Rosy 3D Cheek Pouches
+        [-1, 1].forEach(side => {
+          const cp = this.rot(side * 28 + shakeX, headY - 11 + bobY, eyeBaseZ - 6, yaw, pitch);
+          const cn = this.rot(side * 0.55, -0.15, 0.82, yaw, pitch);
+          if (cn.z > 0.05) {
+            const cpr = this.project(cp, cx, cy, focal, camZ);
+            drawList.push({
+              z: cp.z + 5,
+              draw: () => {
+                ctx.save();
+                ctx.fillStyle = c.cheek;
+                ctx.globalAlpha = 0.55 * Math.min(1, cn.z * 1.4);
+                ctx.beginPath();
+                ctx.ellipse(cpr.sx, cpr.sy, 9.5 * cpr.s * Math.max(0.35, cn.z), 5.8 * cpr.s, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            });
+          }
+        });
+
+        // 3D Glossy Eyes (left & right with individual normal foreshortening!)
+        [-1, 1].forEach(side => {
+          const ep = this.rot(side * 18 + shakeX, headY + 4 + bobY, eyeBaseZ, yaw, pitch);
+          const en = this.rot(side * 0.36, 0.08, 0.93, yaw, pitch);
+          if (en.z > 0.05) {
+            const epr = this.project(ep, cx, cy, focal, camZ);
+            const fX = Math.max(0.28, en.z);
+            drawList.push({
+              z: ep.z + 7,
+              draw: () => {
+                ctx.save();
+                ctx.translate(epr.sx, epr.sy);
+                const s = epr.s;
+                ctx.strokeStyle = c.stroke;
+                ctx.lineWidth = 3.4 * s;
+                ctx.lineCap = 'round';
+
+                if (emo === 'sleepy' || isBlinking) {
+                  ctx.beginPath();
+                  ctx.arc(0, -1 * s, 9 * s * fX, 0.15 * Math.PI, 0.85 * Math.PI);
+                  ctx.stroke();
+                } else if (emo === 'affectionate') {
+                  ctx.beginPath();
+                  ctx.arc(0, 3 * s, 9 * s * fX, 1.15 * Math.PI, 1.85 * Math.PI);
+                  ctx.stroke();
+                } else if (emo === 'sick') {
+                  ctx.beginPath();
+                  ctx.moveTo(-6 * s * fX, -6 * s); ctx.lineTo(6 * s * fX, 6 * s);
+                  ctx.moveTo(6 * s * fX, -6 * s); ctx.lineTo(-6 * s * fX, 6 * s);
+                  ctx.stroke();
+                } else {
+                  const rx = (emo === 'curious' && side === -1 ? 10.5 : 9.2) * s * fX;
+                  const ry = (emo === 'bored' ? 8 : 11.4) * s;
+                  ctx.fillStyle = '#1E1B4B';
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  // Dual glossy specular sparkles
+                  ctx.fillStyle = '#FFFFFF';
+                  ctx.beginPath();
+                  ctx.ellipse(-2.8 * s * fX, -3.6 * s, 3.6 * s * fX, 3.8 * s, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = (emo === 'excited' || emo === 'proud') ? '#FDE047' : '#FFFFFF';
+                  ctx.beginPath();
+                  ctx.arc(2.5 * s * fX, 3.6 * s, 2 * s, 0, Math.PI * 2);
+                  ctx.fill();
+                  if (emo === 'bored') {
+                    ctx.fillStyle = c.main;
+                    ctx.fillRect(-rx - 1, -ry - 1, rx * 2 + 2, ry * 0.9);
+                    ctx.beginPath(); ctx.moveTo(-rx, -1); ctx.lineTo(rx, -1); ctx.stroke();
+                  }
+                  if (emo === 'angry') {
+                    ctx.beginPath();
+                    ctx.moveTo(-10 * side * s * fX, -15 * s);
+                    ctx.lineTo(9 * side * s * fX, -9 * s);
+                    ctx.stroke();
+                  }
+                  if (emo === 'sad' || emo === 'lonely') {
+                    ctx.beginPath();
+                    ctx.moveTo(-9 * side * s * fX, -11 * s);
+                    ctx.lineTo(8 * side * s * fX, -16 * s);
+                    ctx.stroke();
+                    if (side === -1) {
+                      ctx.fillStyle = '#38BDF8';
+                      ctx.beginPath();
+                      ctx.arc(4 * s * fX, 15 * s, 3.5 * s, 0, Math.PI * 2);
+                      ctx.fill();
+                    }
+                  }
+                }
+                ctx.restore();
+              }
+            });
+          }
+        });
+
+        // Cute 3D Nose & Expressive Mouth
+        const np = this.rot(shakeX, headY - 7 + bobY, eyeBaseZ + 8, yaw, pitch);
+        const mp = this.rot(shakeX, headY - 16 + bobY, eyeBaseZ + 4, yaw, pitch);
+        if (headFrontNorm.z > 0.12) {
+          const npr = this.project(np, cx, cy, focal, camZ);
+          const mpr = this.project(mp, cx, cy, focal, camZ);
+          const mf = Math.max(0.35, headFrontNorm.z);
+          drawList.push({
+            z: np.z + 8,
+            draw: () => {
+              ctx.save();
+              ctx.fillStyle = c.stroke;
+              ctx.beginPath();
+              ctx.ellipse(npr.sx, npr.sy, 4.5 * npr.s * mf, 3.2 * npr.s, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.translate(mpr.sx, mpr.sy);
+              const s = mpr.s;
+              ctx.strokeStyle = c.stroke;
+              ctx.lineWidth = 2.8 * s;
+              ctx.lineCap = 'round';
+              if (emo === 'excited' || emo === 'proud' || this.actionMode === 'eating') {
+                ctx.fillStyle = '#FF5E7E';
+                ctx.beginPath();
+                ctx.arc(0, -1 * s, 9 * s * mf, 0, Math.PI);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+              } else if (emo === 'hungry') {
+                ctx.fillStyle = '#FF6B81';
+                ctx.beginPath();
+                ctx.ellipse(0, 1 * s, 8 * s * mf, 6 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              } else if (emo === 'sad' || emo === 'lonely' || emo === 'sick') {
+                ctx.beginPath();
+                ctx.arc(0, 7 * s, 7 * s * mf, 1.15 * Math.PI, 1.85 * Math.PI);
+                ctx.stroke();
+              } else if (emo === 'angry') {
+                ctx.beginPath();
+                ctx.moveTo(-8 * s * mf, 3 * s); ctx.lineTo(-3 * s * mf, -1 * s);
+                ctx.lineTo(3 * s * mf, 3 * s); ctx.lineTo(8 * s * mf, -1 * s);
+                ctx.stroke();
+              } else if (emo === 'bored') {
+                ctx.beginPath();
+                ctx.moveTo(-7 * s * mf, 1 * s); ctx.lineTo(7 * s * mf, 1 * s);
+                ctx.stroke();
+              } else if (emo === 'sleepy' || emo === 'curious') {
+                ctx.fillStyle = '#FF8A80';
+                ctx.beginPath();
+                ctx.arc(0, 1 * s, 4.5 * s * mf, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              } else {
+                // Classic cute Pokémon cat/creature "w" smile
+                ctx.beginPath();
+                ctx.arc(-4.5 * s * mf, -1 * s, 4.5 * s * mf, 0.1 * Math.PI, 0.95 * Math.PI);
+                ctx.arc(4.5 * s * mf, -1 * s, 4.5 * s * mf, 0.05 * Math.PI, 0.9 * Math.PI);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+          });
+        }
+      }
+
+      // 9. Floating 3D Emotion Badges (Zzz, Heart, ?, Thermometer)
+      if (emo === 'sleepy' || emo === 'affectionate' || emo === 'curious') {
+        const fxP = this.rot(50 + shakeX, headY + 38 + bobY + Math.sin(t * 3) * 6, 12, yaw, pitch);
+        const fxPr = this.project(fxP, cx, cy, focal, camZ);
+        drawList.push({
+          z: fxP.z + 20,
+          draw: () => {
+            ctx.save();
+            ctx.font = `800 ${Math.round(22 * fxPr.s)}px Fredoka, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = emo === 'sleepy' ? '#A78BFA' : emo === 'affectionate' ? '#EC4899' : '#F59E0B';
+            ctx.fillText(emo === 'sleepy' ? 'Zzz' : emo === 'affectionate' ? '\u2665' : '?', fxPr.sx, fxPr.sy);
+            ctx.restore();
+          }
+        });
+      }
+      if (emo === 'sick') {
+        // Cute 3D Thermometer extending out of mouth
+        addEllipsoid(16, headY - 16, headR + 12, 13, 3.5, 4, '#FFFFFF', '#FFFFFF', '#94A3B8', { strokeW: 1.5, zBias: 12 });
+        addEllipsoid(27, headY - 16, headR + 14, 4.5, 4.5, 4.5, '#F43F5E', '#FDA4AF', null, { zBias: 13 });
+      }
+
+      // 10. Painter's Z-Sort (back-to-front) & Render!
+      drawList.sort((a, b) => a.z - b.z);
+      for (let i = 0; i < drawList.length; i++) {
+        drawList[i].draw();
+      }
+    }
+  };
+
+  // ==========================================================================
   // 4. INTERACTIVE ENVIRONMENT & NETWORK DIAGRAM SVG RENDERER
   // ==========================================================================
   const EnvironmentRenderer = {
@@ -2106,8 +2898,7 @@
     setMobileTab('world');
     state.currentEnv = 'kitchen';
     renderEnvironment();
-    const wrap = document.getElementById('pet-wrapper');
-    wrap.classList.add('anim-eating');
+    Pet3DEngine.setActionMode('eating');
     AudioEngine.play('eat');
     spawnStageParticles('Yum!', '#F97316', 5);
     setTemporaryEmotion('excited', 4000, `Nom nom nom! That ${item.name} is delicious!`);
@@ -2124,7 +2915,7 @@
     saveGame();
 
     setTimeout(() => {
-      wrap.classList.remove('anim-eating');
+      Pet3DEngine.setActionMode('idle');
       renderAll();
     }, 2400);
   }
@@ -2199,8 +2990,7 @@
     setMobileTab('world');
     state.currentEnv = Math.random() < 0.5 ? 'garden' : 'park';
     renderEnvironment();
-    const wrap = document.getElementById('pet-wrapper');
-    wrap.classList.add('anim-walk');
+    Pet3DEngine.setActionMode('walk');
     AudioEngine.play('happy');
 
     const overlay = document.getElementById('stage-activity-overlay');
@@ -2236,7 +3026,7 @@
           setTimeout(() => {
             overlay.classList.add('hidden');
             overlay.innerHTML = '';
-            wrap.classList.remove('anim-walk');
+            Pet3DEngine.setActionMode('idle');
             const hasFrisbee = state.inventory.ownedItems.includes('toy_frisbee');
             const st = state.pet.stats;
             st.fitness = clamp(st.fitness + (hasFrisbee ? 38 : 28));
@@ -3874,27 +4664,12 @@
   }
 
   function renderPetAndSpeech(overrideSpeech = null) {
-    const emo = state.pet.emotion || 'happy';
-    const wrap = document.getElementById('pet-wrapper');
-    const host = document.getElementById('pet-svg-host');
+    // 3D Pet Canvas updates continuously in real time via Pet3DEngine.renderFrame()
+    if (Pet3DEngine.ctx) Pet3DEngine.renderFrame();
 
-    wrap.className = `pet-wrapper ${(EMOTIONS[emo] && EMOTIONS[emo].anim) || ''}`;
-    host.innerHTML = PetRenderer.renderSvg(state.pet.species, state.pet.stage, emo, state.inventory.equipped);
-
-    // Dirt smudges visible whenever Hygiene < 55
+    // Clear 2D dirt layer (dirt spots now render directly in 3D on the rotating pet!)
     const dirtLayer = document.getElementById('pet-dirt-layer');
-    if (state.pet.stats.hygiene < 55) {
-      const count = state.pet.stats.hygiene < 30 ? 5 : 3;
-      const spots = [
-        { x: 32, y: 48, s: 24 }, { x: 58, y: 52, s: 20 }, { x: 44, y: 64, s: 26 },
-        { x: 36, y: 68, s: 18 }, { x: 60, y: 38, s: 19 }
-      ];
-      dirtLayer.innerHTML = spots.slice(0, count).map(sp =>
-        `<span class="dirt-smudge" style="left:${sp.x}%;top:${sp.y}%;width:${sp.s}px;height:${sp.s}px;"></span>`
-      ).join('');
-    } else {
-      dirtLayer.innerHTML = '';
-    }
+    if (dirtLayer) dirtLayer.innerHTML = '';
 
     // Speech Bubble
     const bubble = document.getElementById('pet-speech-bubble');
@@ -4308,8 +5083,7 @@
       if (e.key === 'Enter') document.getElementById('btn-begin-adventure').click();
     });
 
-    // Pet direct tap/cuddle interaction
-    const petWrap = document.getElementById('pet-wrapper');
+    // 3D Interactive Pet: Drag to rotate 360° manually, short tap/click to cuddle!
     const cuddlePet = () => {
       if (!state) return;
       AudioEngine.ensureCtx();
@@ -4322,8 +5096,7 @@
       checkAchievements();
       saveGame();
     };
-    petWrap.onclick = cuddlePet;
-    petWrap.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cuddlePet(); } };
+    Pet3DEngine.init(cuddlePet);
 
     // Top bar controls
     document.getElementById('btn-cycle-time').onclick = () => {

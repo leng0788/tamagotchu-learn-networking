@@ -242,12 +242,22 @@
             <button id="pet-speech-cta" class="speech-cta hidden">Help Now</button>
           </div>
 
-          <!-- Animated Original SVG Pet -->
-          <div id="pet-wrapper" class="pet-wrapper" role="button" tabindex="0" aria-label="Interact with your NetPet">
+          <!-- Interactive 3D Virtual Pet (Drag to Rotate 360°) -->
+          <div id="pet-wrapper" class="pet-wrapper pet-3d-stage" role="button" tabindex="0" aria-label="Drag to rotate your 3D NetPet or tap to cuddle">
             <div id="pet-fx-layer" class="pet-fx-layer"></div>
-            <div id="pet-svg-host" class="pet-svg-host"></div>
+            <div id="pet-svg-host" class="pet-svg-host pet-3d-host">
+              <canvas id="pet-3d-canvas" class="pet-3d-canvas" width="520" height="520"></canvas>
+            </div>
             <div id="pet-dirt-layer" class="pet-dirt-layer"></div>
-            <div class="pet-shadow"></div>
+          </div>
+
+          <!-- 3D Manual Rotation Controls -->
+          <div id="pet-3d-controls" class="pet-3d-controls" aria-label="3D Pet Rotation Controls">
+            <button type="button" id="btn-3d-left" class="rot-btn" title="Rotate Left" aria-label="Rotate Pet Left">&#9664;</button>
+            <button type="button" id="btn-3d-auto" class="rot-btn rot-pill" title="Toggle 3D Turntable Spin">Auto Spin</button>
+            <button type="button" id="btn-3d-reset" class="rot-btn rot-pill" title="Reset Front View">Reset 3D</button>
+            <button type="button" id="btn-3d-right" class="rot-btn" title="Rotate Right" aria-label="Rotate Pet Right">&#9654;</button>
+            <span class="rot-hint" id="pet-3d-hint">Drag to Rotate 360&deg;</span>
           </div>
 
           <!-- Floating Feedback & Particle Layer -->

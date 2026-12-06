@@ -1223,32 +1223,91 @@ h1, h2, h3, h4, .game-btn, .dock-label, .stage-pill, .title-pill, .level-badge {
 }
 .speech-cta:hover { filter: brightness(1.08); }
 
-/* Animated SVG Virtual Pet */
+/* Interactive 3D Virtual Pet Stage */
 .pet-wrapper {
   position: relative;
   z-index: 6;
-  width: 260px;
-  height: 260px;
-  margin-bottom: 34px;
+  width: clamp(340px, 34vw, 410px);
+  height: clamp(340px, 34vw, 410px);
+  margin-bottom: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  cursor: grab;
   outline: none;
   user-select: none;
+  touch-action: none;
+}
+.pet-wrapper.dragging-3d {
+  cursor: grabbing;
 }
 
 .pet-svg-host {
-  width: 245px;
-  height: 245px;
+  width: 100%;
+  height: 100%;
   position: relative;
   z-index: 2;
-  filter: drop-shadow(0 12px 16px rgba(15, 23, 42, 0.24));
-  transition: transform 0.25s ease;
+  transition: transform 0.2s ease;
 }
 
-.pet-wrapper:hover .pet-svg-host {
-  transform: scale(1.04);
+.pet-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* 3D Rotation Control Bar */
+.pet-3d-controls {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  max-width: 94%;
+}
+
+.rot-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+.rot-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+.rot-btn:active {
+  transform: translateY(1px);
+}
+.rot-btn.active {
+  background: linear-gradient(90deg, #F59E0B, #EC4899);
+  border-color: #FDE047;
+  color: #FFF;
+}
+
+.rot-hint {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #BAE6FD;
+  padding-left: 4px;
+  white-space: nowrap;
 }
 
 .pet-shadow {
@@ -2643,7 +2702,7 @@ body.reduced-motion *::after {
     padding: 8px;
   }
   .env-stage {
-    min-height: clamp(350px, 50dvh, 450px);
+    min-height: clamp(390px, 55dvh, 490px);
     border-radius: 16px;
   }
   .stage-top-overlay {
@@ -2665,13 +2724,25 @@ body.reduced-motion *::after {
     font-size: 0.86rem;
   }
   .pet-wrapper {
-    width: clamp(175px, 48vw, 220px);
-    height: clamp(175px, 48vw, 220px);
-    margin-bottom: 18px;
+    width: clamp(260px, 74vw, 330px);
+    height: clamp(260px, 74vw, 330px);
+    margin-bottom: 36px;
   }
   .pet-svg-host {
-    width: 94%;
-    height: 94%;
+    width: 100%;
+    height: 100%;
+  }
+  .rot-hint {
+    display: none;
+  }
+  .pet-3d-controls {
+    bottom: 8px;
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .rot-btn {
+    padding: 5px 9px;
+    font-size: 0.72rem;
   }
   .env-prop-btn {
     font-size: 0.7rem;
@@ -2856,9 +2927,9 @@ body.reduced-motion *::after {
     min-height: 290px;
   }
   .pet-wrapper {
-    width: 155px;
-    height: 155px;
-    margin-bottom: 10px;
+    width: 205px;
+    height: 205px;
+    margin-bottom: 24px;
   }
   .pet-speech-bubble {
     top: 38px;
